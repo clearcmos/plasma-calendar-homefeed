@@ -164,6 +164,13 @@ EventColor=#3daee9
   <location>`. It runs directly, not through a shell, so the location
   arrives as one argument whatever it contains. Unset, there are no send
   buttons.
+- `AuthHeaderFile` (optional): a file whose contents are sent as the
+  `Authorization` header on every fetch, for a feed behind HTTP auth, for
+  example `Basic <base64 of user:password>`. It is read on each fetch, so a
+  file written after login takes effect. Use KConfig's `[$e]` flag to expand
+  environment variables, as in
+  `AuthHeaderFile[$e]=$XDG_RUNTIME_DIR/feed-auth`. A missing or empty file
+  logs one warning and the fetch goes ahead without the header.
 
 Changes to the file are picked up live by both the plugin and the widget.
 Then enable the plugin: right-click the clock, Configure Digital Clock,

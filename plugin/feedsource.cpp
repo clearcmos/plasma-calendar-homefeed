@@ -2,6 +2,7 @@
 #include "feedsource.h"
 #include "homefeed_debug.h"
 
+#include <QFile>
 #include <QNetworkReply>
 #include <QNetworkRequest>
 
@@ -60,11 +61,24 @@ const QString &FeedSource::sendCommand() const
     return m_sendCommand;
 }
 
+QByteArray FeedSource::readAuthHeader(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    // A header value, not a document: cap the read and drop the newline an
+    // editor may have added.
+    return file.read(4096).trimmed();
+}
+
 void FeedSource::readSettings(const KConfigGroup &group)
 {
     m_feedUrl = QUrl(group.readEntry("FeedUrl", QString()));
     m_eventColor = group.readEntry("EventColor", QString());
     m_sendCommand = group.readEntry("SendCommand", QString());
+    m_authHeaderFile = group.readEntry("AuthHeaderFile", QString());
+    m_warnedMissingAuth = false;
     const int minutes = qMax(1, group.readEntry("RefreshMinutes", kDefaultRefreshMinutes));
     m_refreshTimer.setInterval(minutes * 60 * 1000);
     m_warnedMissingUrl = false;
@@ -92,6 +106,17 @@ void FeedSource::refresh()
     QNetworkRequest request(m_feedUrl);
     request.setAttribute(QNetworkRequest::CacheLoadControlAttribute, QNetworkRequest::AlwaysNetwork);
     request.setHeader(QNetworkRequest::UserAgentHeader, u"plasma-calendar-homefeed"_s);
+    if (!m_authHeaderFile.isEmpty()) {
+        // Read on every fetch, so a file written after login takes effect.
+        const QByteArray auth = readAuthHeader(m_authHeaderFile);
+        if (!auth.isEmpty()) {
+            request.setRawHeader("Authorization", auth);
+            m_warnedMissingAuth = false;
+        } else if (!m_warnedMissingAuth) {
+            qCWarning(HOMEFEED) << "AuthHeaderFile is set but unreadable or empty, fetching without it:" << m_authHeaderFile;
+            m_warnedMissingAuth = true;
+        }
+    }
     m_pendingReply = m_network.get(request);
     connect(m_pendingReply, &QNetworkReply::finished, this, [this, reply = m_pendingReply] {
         onReplyFinished(reply);

@@ -36,6 +36,9 @@ public:
     const QString &eventColor() const;
     // [General] SendCommand, the applet's send buttons; empty hides them.
     const QString &sendCommand() const;
+    // The trimmed contents of an AuthHeaderFile, sent as the Authorization
+    // header; empty when the file is missing, unreadable, or blank.
+    static QByteArray readAuthHeader(const QString &path);
 
 Q_SIGNALS:
     // [General] changed: events from the old settings no longer apply. A fetch
@@ -54,7 +57,9 @@ private:
     QUrl m_feedUrl;
     QString m_eventColor;
     QString m_sendCommand;
+    QString m_authHeaderFile;
     bool m_warnedMissingUrl = false;
+    bool m_warnedMissingAuth = false;
 
     QNetworkAccessManager m_network;
     QNetworkReply *m_pendingReply = nullptr;

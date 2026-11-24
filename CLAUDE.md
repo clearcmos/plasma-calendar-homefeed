@@ -179,3 +179,8 @@ CI runs exactly these, in this order, then checks the install layout
   departure, beside its time, so identical icons stay unambiguous. The
   location comes from calendar invitations, so it is passed as one argument
   with `QProcess::startDetached`, never through a shell.
+- 2026-11-24: An optional `AuthHeaderFile` supplies the `Authorization`
+  header, for a feed behind HTTP auth. The plugin reads a file rather than
+  holding a credential in the rc file, so the rc can stay in a public dotfiles
+  repo, and it rereads the file on every fetch because the consumer writes it
+  after login. Environment expansion is KConfig's own `[$e]` flag.
