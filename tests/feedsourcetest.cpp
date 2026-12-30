@@ -3,6 +3,7 @@
 
 #include <KConfigGroup>
 #include <KSharedConfig>
+#include <kconfig_version.h>
 
 #include <QRegularExpression>
 #include <QSignalSpy>
@@ -12,6 +13,16 @@
 #include <QUrl>
 
 using namespace Qt::StringLiterals;
+
+// KConfig 6.33 deprecated sync(), which CI's -Werror turns into an error.
+static void syncToDisk(KConfigGroup &group)
+{
+#if KCONFIG_VERSION >= QT_VERSION_CHECK(6, 33, 0)
+    group.syncNow();
+#else
+    group.sync();
+#endif
+}
 
 // Drives the shared fetcher against file:// URLs, which QNetworkAccessManager
 // serves through the same reply path as HTTP, so no server is needed.
@@ -58,13 +69,13 @@ private Q_SLOTS:
         configure(fixtureUrl(u"feed.json"_s), u"#3daee9"_s);
         KConfigGroup general = KSharedConfig::openConfig(u"plasma-calendar-homefeedrc"_s, KConfig::NoGlobals)->group(u"General"_s);
         general.writeEntry("AuthHeaderFile", u"/nonexistent/home-feed-auth"_s);
-        general.sync();
+        syncToDisk(general);
         HomeFeed::FeedSource source;
         QSignalSpy fetched(&source, &HomeFeed::FeedSource::eventsFetched);
         QVERIFY(fetched.wait());
         QCOMPARE(fetched.takeFirst().at(0).value<QList<HomeFeed::FeedEvent>>().size(), 8);
         general.deleteEntry("AuthHeaderFile");
-        general.sync();
+        syncToDisk(general);
     }
 
     void staysOfflineWithoutAUrl()
@@ -107,7 +118,7 @@ private:
         general.writeEntry("FeedUrl", feedUrl);
         general.writeEntry("EventColor", eventColor);
         general.writeEntry("SendCommand", sendCommand);
-        general.sync();
+        syncToDisk(general);
     }
 };
 
